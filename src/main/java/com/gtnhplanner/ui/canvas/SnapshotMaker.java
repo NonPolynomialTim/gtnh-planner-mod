@@ -43,7 +43,9 @@ final class SnapshotMaker {
                 builds += com.gtnhplanner.machines.game.CropCards.builds(s.node, s.machines);
                 eu += session.power(s);
                 made += s.madeEuPerTick();
-                for (final CardModel.PortView p : s.inputs) ins.add(flow(p, card.why(id, false, p.index())));
+                // A machine's EU input shows as its power row (CleanCardView), as before it was a port.
+                for (final CardModel.PortView p : s.inputs)
+                    if (!(p.isPower() && !s.isPower())) ins.add(flow(p, card.why(id, false, p.index())));
                 for (final CardModel.PortView p : s.outputs) outs.add(flow(p, card.why(id, true, p.index())));
             }
             final Node n = m.node;

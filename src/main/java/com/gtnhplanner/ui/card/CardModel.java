@@ -151,6 +151,18 @@ public final class CardModel {
         return steam;
     }
 
+    /**
+     * Whether a recipe card runs on a GregTech steam machine, its machine found as {@link #of} finds it: its EU input
+     * carries nothing, as it bills steam.
+     */
+    public static boolean steamCard(final Node node) {
+        if (node.isPower() || node.machineConfig == null || !GT_PROFILE.equals(node.machineConfig.profileId))
+            return false;
+        final List<ItemStack> catalysts = catalystsOf(node);
+        for (final ItemStack s : catalysts) if (CardDefaults.matches(s, node.machineName)) return steam(s);
+        return !catalysts.isEmpty() && steam(catalysts.get(0));
+    }
+
     private static boolean steam(final ItemStack machine) {
         final com.gtnhplanner.ui.gt.GtMachines.Kind kind = com.gtnhplanner.ui.gt.GtMachines.of(machine);
         return kind != null && kind.steam();

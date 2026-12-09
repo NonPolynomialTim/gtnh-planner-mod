@@ -639,6 +639,8 @@ public final class Serializer {
         // The node was refreshed before its settings were read: what they decide comes now (a modelled
         // machine's multipliers and radio hatch input, machines/game/MachineModels).
         if (!node.isPower()) Node.afterRefresh.accept(node);
+        // A model's port may have come back after it: the EU input goes last again.
+        com.gtnhplanner.power.EuInput.sync(node);
         return node;
     }
 

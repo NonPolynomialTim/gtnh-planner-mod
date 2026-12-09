@@ -146,7 +146,9 @@ public final class CardLayout {
             }
             railsY[s] = y;
             int extra = 0;
-            if (!shared && powerRow) powerY = y + (inRows[s] + extra++) * ROW;
+            // The EU input is the power row: a generator's wire ends on it. A card without one adds the row.
+            final int eu = euInput(model.inputs);
+            if (!shared && powerRow) powerY = eu >= 0 ? y + inSlot[s][eu] * ROW : y + (inRows[s] + extra++) * ROW;
             y += Math.max(shared ? 1 : 0, Math.max(inRows[s] + extra, outRows[s])) * ROW;
         }
         if (shared && powerRow) {
@@ -185,6 +187,13 @@ public final class CardLayout {
         final int end = warningsY + (warningLines.isEmpty() ? 0 : warningLines.size() * 9 + 4);
         footY = foot ? end + 1 : -1;
         height = foot ? footY + FOOT_H + 3 : end + 4;
+    }
+
+    /** The index of a recipe's EU input among its input views, or -1. */
+    public static int euInput(final List<CardModel.PortView> inputs) {
+        for (int i = 0; i < inputs.size(); i++) if (inputs.get(i)
+            .isPower()) return i;
+        return -1;
     }
 
     private static boolean[] extras(final List<CardModel.PortView> ports) {

@@ -95,7 +95,8 @@ public final class RecipePropertyAPI {
 
     /**
      * EU as a resource ({@link Energy}): a generator's output port, per craft (a generator's craft is one second).
-     * Every EU port connects to every other; nothing consumes one, so EU wires end on drawers.
+     * Every EU port connects to every other: a generator's output to a recipe card's EU input ({@code EuInput}) or a
+     * drawer.
      */
     public static final ResourceProperty<Energy> POWER = ResourceProperty.<Energy>builder("power", new Energy(0))
         .displayFormatter(e -> Energy.NAME)

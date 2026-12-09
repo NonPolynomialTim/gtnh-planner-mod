@@ -2070,6 +2070,43 @@ public final class BoardSession {
         return peakPower ? most * Math.ceil(built - 1e-9) : sum;
     }
 
+    /** Per generator wired to machines: how many it takes when every machine on its power line runs at once. */
+    private Map<UUID, Integer> peakNeeds = Map.of();
+
+    /** The generators a power card needs at its line's peak, or null when it runs no machines. */
+    public Integer peakNeed(final UUID nodeId) {
+        return peakNeeds.get(nodeId);
+    }
+
+    private Map<UUID, Integer> peakNeeds() {
+        final List<com.gtnhplanner.power.PeakPower.Card> cards = new ArrayList<>();
+        for (final CardModel c : models.values()) {
+            final boolean generator = c.isPower() && c.power.madePerMachine() > 0;
+            if (!generator && (c.isPower() || c.steam())) continue;
+            cards.add(
+                new com.gtnhplanner.power.PeakPower.Card(
+                    c.node.id,
+                    generator,
+                    c.machines,
+                    generator ? 0 : c.euPerTick,
+                    generator ? c.power.madePerMachine() : 0,
+                    c.madeEuPerTick()));
+        }
+        final List<com.gtnhplanner.power.PeakPower.Wire> wires = new ArrayList<>();
+        for (final Edge e : graph.getEdges()) {
+            final Node from = graph.nodes.get(e.sourceNodeId), to = graph.nodes.get(e.targetNodeId);
+            if (from == null || to == null
+                || e.sourceOutputIndex < 0
+                || e.sourceOutputIndex >= from.outputs.size()
+                || e.targetInputIndex < 0
+                || e.targetInputIndex >= to.inputs.size()) continue;
+            if (com.gtnhplanner.power.EuInput.is(from.outputs.get(e.sourceOutputIndex))
+                && com.gtnhplanner.power.EuInput.is(to.inputs.get(e.targetInputIndex)))
+                wires.add(new com.gtnhplanner.power.PeakPower.Wire(from.id, to.id));
+        }
+        return com.gtnhplanner.power.PeakPower.needs(cards, wires);
+    }
+
     public double power(final CardModel card) {
         // A crop: its harvesters draw as whole machines (a farm bills its full draw), however few crops it holds.
         if (com.gtnhplanner.machines.game.CropCards.isCrop(card.node))
@@ -2855,6 +2892,7 @@ public final class BoardSession {
             noteIds = new HashSet<>(graph.notes.keySet());
         }
         models = next;
+        peakNeeds = peakNeeds();
         drawerModels = nextDrawers;
         upTo = indexUpTo();
         upToLoops = indexLoops();
@@ -2976,6 +3014,8 @@ public final class BoardSession {
                 if (!p.wired()) openOut.add(key);
             }
             for (final CardModel.PortView p : card.inputs) {
+                // A machine's unwired EU input draws from outside, as the power lines already count: no EU input line.
+                if (p.isPower() && !p.wired()) continue;
                 final String key = canonicalKey(p.key());
                 flow.computeIfAbsent(key, k -> new double[2])[1] += p.perSecond();
                 // Named as what makes it, where something does.

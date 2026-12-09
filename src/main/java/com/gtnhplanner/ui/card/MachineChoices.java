@@ -40,6 +40,14 @@ public final class MachineChoices {
         if (power != null)
             return Node.power(power.source(), SettingMemory.powerSettings(power.source(), power.settings()), 0, 0);
         CardDefaults.apply(node);
+        // A generator's fuel page on a generator the planner models: that generator's card, burning this fuel, so it
+        // makes EU at the pair's burn rate (the recipe card would burn the fuel for nothing). The machine picked in the
+        // plan menu first, else the first of the page's machines that is one.
+        final com.gtnhplanner.power.game.RecipePower.Card fuel = choice != null
+            ? com.gtnhplanner.power.game.RecipePower.fuelCard(node, choice.machine())
+            : com.gtnhplanner.power.game.RecipePower.fuelCard(node, handler);
+        if (fuel != null)
+            return Node.power(fuel.source(), SettingMemory.powerSettings(fuel.source(), fuel.settings()), 0, 0);
         Choice use = choice;
         if (use == null) {
             final List<Choice> all = of(node);

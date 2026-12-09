@@ -2,8 +2,8 @@ package com.gtnhplanner.power;
 
 /**
  * EU as a resource: what a generator's output port holds. Per craft, and a generator's craft is one second, so the
- * amount is EU per second (twenty times EU/t), as every flow is; only the display turns it into EU/t. Nothing
- * consumes it through a port (machines draw power through their EU/t), so its wires only ever end on drawers.
+ * amount is EU per second (twenty times EU/t), as every flow is; only the display turns it into EU/t. A recipe card
+ * that draws EU takes it through its last input ({@link EuInput}), so a generator's EU wires to the machines it runs.
  */
 public final class Energy {
 

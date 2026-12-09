@@ -280,6 +280,15 @@ public record SolveInput(BalanceMode mode, @Nullable ChoiceKey choice, List<Mach
         final EffectResult effect = node.isPower() ? null : cfg.computeEffect(node.properties);
         final List<PortIn> inputs = new ArrayList<>(node.inputs.size());
         for (int i = 0; i < node.inputs.size(); i++) {
+            final Port<?> in = node.inputs.get(i);
+            if (effect != null && com.gtnhplanner.power.EuInput.is(in)) {
+                // The EU a craft costs at the card's effect; nothing on a steam machine, which bills steam.
+                final double perCraft = com.gtnhplanner.power.EuInput.steam.test(node) ? 0
+                    : com.gtnhplanner.power.EuInput
+                        .perCraft(effect.energy(), effect.duration(), effect.throughputFactor());
+                inputs.add(ingredients.portOf(in, cfg.inputMultiplier(i) * perCraft / Math.max(1e-9, in.amount())));
+                continue;
+            }
             inputs.add(
                 ingredients.portOf(
                     node.inputs.get(i),

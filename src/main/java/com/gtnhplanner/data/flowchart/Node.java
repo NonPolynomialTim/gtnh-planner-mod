@@ -208,6 +208,7 @@ public class Node {
         deduplicate(outputs, true);
         applyPicks();
         afterRefresh.accept(this);
+        com.gtnhplanner.power.EuInput.sync(this);
     }
 
     /**

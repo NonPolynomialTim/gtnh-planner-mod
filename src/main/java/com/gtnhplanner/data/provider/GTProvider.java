@@ -92,6 +92,8 @@ public class GTProvider implements PropertyProvider {
         };
         // Every other GregTech card runs on the website's machine maths (machines/web).
         com.gtnhplanner.data.MachineConfig.nodeEffect = com.gtnhplanner.machines.game.WebEffect::effect;
+        // A steam machine's EU input carries nothing: it bills steam.
+        com.gtnhplanner.power.EuInput.steam = com.gtnhplanner.ui.card.CardModel::steamCard;
     }
 
     /**

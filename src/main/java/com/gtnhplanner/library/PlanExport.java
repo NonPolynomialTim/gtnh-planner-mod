@@ -215,6 +215,9 @@ public final class PlanExport {
         for (final Edge e : g.getEdges()) {
             final Node from = g.nodes.get(e.sourceNodeId), to = g.nodes.get(e.targetNodeId);
             if (from == null || to == null || e.sourceOutputIndex >= from.outputs.size()) continue;
+            // A wire into a port the website has no row for (a machine's EU input) stays in the game.
+            if (e.targetInputIndex >= 0 && e.targetInputIndex < to.inputs.size()
+                && to.inputs.get(e.targetInputIndex).fromModel) continue;
             final Res r = res.get(from.outputs.get(e.sourceOutputIndex));
             if (r == null) continue;
             edges.add(edge(e.id.toString(), from.id.toString(), to.id.toString(), r, e.waypoints));
@@ -230,6 +233,9 @@ public final class PlanExport {
             for (final Drawer.Link link : d.getLinks()) {
                 final Node n = g.nodes.get(link.nodeId());
                 if (n == null) continue;
+                if (source && link.portIndex() >= 0
+                    && link.portIndex() < n.inputs.size()
+                    && n.inputs.get(link.portIndex()).fromModel) continue;
                 final String id = d.getId() + ":" + link.nodeId() + ":" + link.portIndex();
                 edges.add(
                     source ? edge(

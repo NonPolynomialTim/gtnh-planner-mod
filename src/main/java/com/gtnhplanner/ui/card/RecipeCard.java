@@ -815,7 +815,7 @@ public final class RecipeCard extends ParentWidget<RecipeCard> implements Intera
         }
         // After the rails: on a shared machine the well stands over the later recipes' rule lines.
         drawPicture(m, z, hover);
-        if (layout.powerRowY >= 0) drawPowerRow(m, hover == Part.POWER);
+        if (layout.powerRowY >= 0 && !powerOnPort()) drawPowerRow(m, hover == Part.POWER);
         if (emptyHolder()) drawSockets();
         if (emptyCropFarm()) drawPickCrop(hover == Part.PICK);
         drawStrip(m, z, hover);
@@ -1348,7 +1348,9 @@ public final class RecipeCard extends ParentWidget<RecipeCard> implements Intera
             final CardFace.Tone why = why(sectionId(section), output, p.index());
             // The rate key on EU: what each unit through the port cost, where that says something (not EU itself).
             final double each = session.energyView() ? session.euEach(models.get(section), p) : Double.NaN;
-            if (open) CardPaint.openRow(p, unit, y, z, set, why, each);
+            // A recipe's EU input is its power row: what the machine draws, where a generator's wire ends.
+            if (powerOnPort() && !output && p.isPower()) drawPowerRow(models.get(section), hot);
+            else if (open) CardPaint.openRow(p, unit, y, z, set, why, each);
             else {
                 // Every port is a tile of one shape (the website's pass 3), lighter under the mouse.
                 if (why != null) CardPaint.whyTile(output, y, why);
@@ -1366,7 +1368,7 @@ public final class RecipeCard extends ParentWidget<RecipeCard> implements Intera
                     p.hasExtra() ? p.wiredPerSecond() : p.perSecond(),
                     p.isPower(),
                     p.isFluid(),
-                    p.name(),
+                    portName(section, p),
                     unit,
                     output,
                     y,
@@ -1566,9 +1568,23 @@ public final class RecipeCard extends ParentWidget<RecipeCard> implements Intera
     }
 
     /**
-     * What the machine draws, one more row after its inputs (plans do not wire machine power): the bolt, the power
-     * large
-     * (the amps, by the board's power key), "Power" small; TIER! in red when the tier is too low to run it.
+     * A port's name under its rate. A generator's EU output wired to machines adds how many generators the line's peak
+     * takes (every machine on it running at once); its rate is the average, what the fuel burns.
+     */
+    private String portName(final int section, final CardModel.PortView p) {
+        if (!p.output() || !p.isPower()) return p.name();
+        final Integer peak = session.peakNeed(sectionId(section));
+        return peak == null ? p.name() : p.name() + ", peak ×" + peak;
+    }
+
+    /** Whether the power row is the card's EU input (one recipe, drawing EU), drawn with its rail. */
+    private boolean powerOnPort() {
+        return !shared() && model != null && CardLayout.euInput(model.inputs) >= 0;
+    }
+
+    /**
+     * What the machine draws, on its EU input or one more row after its inputs: the bolt, the power large (the amps,
+     * by the board's power key), "Power" small; TIER! in red when the tier is too low to run it.
      */
     private void drawPowerRow(final CardModel m, final boolean hover) {
         final int y = layout.powerRowY;

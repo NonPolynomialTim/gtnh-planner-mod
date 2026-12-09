@@ -45,4 +45,25 @@ public final class GtMachines {
         }
         return null;
     }
+
+    /**
+     * Whether two catalyst stacks are one machine family: the same block, or GregTech single blocks of one class at any
+     * tier (a Basic and a Turbo Gas Turbine).
+     */
+    public static boolean sameFamily(final ItemStack a, final ItemStack b) {
+        if (a == null || b == null || a.getItem() != b.getItem()) return false;
+        if (a.getItemDamage() == b.getItemDamage()) return true;
+        try {
+            if (Block.getBlockFromItem(a.getItem()) != GregTechAPI.sBlockMachines) return false;
+            final IMetaTileEntity x = mte(a.getItemDamage()), y = mte(b.getItemDamage());
+            return x instanceof MTETieredMachineBlock && y instanceof MTETieredMachineBlock
+                && x.getClass() == y.getClass();
+        } catch (final LinkageError e) {
+            return false;
+        }
+    }
+
+    private static IMetaTileEntity mte(final int meta) {
+        return meta < 0 || meta >= GregTechAPI.METATILEENTITIES.length ? null : GregTechAPI.METATILEENTITIES[meta];
+    }
 }
