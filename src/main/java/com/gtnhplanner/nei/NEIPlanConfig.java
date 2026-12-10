@@ -1,5 +1,10 @@
 package com.gtnhplanner.nei;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
+
 import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Keyboard;
@@ -141,6 +146,34 @@ public class NEIPlanConfig implements IConfigureNEI {
             top = Math.min(top, b.yPosition);
         }
         event.buttonList.add(new PlanButton(ref, x, top - GuiRecipeButton.BUTTON_HEIGHT - 1));
+    }
+
+    private static boolean fuelButtonsFailed;
+
+    /**
+     * The plan button alone, where NEI's own buttons stand, for a recipe NEI gives no buttons (it has no result) that
+     * the planner still adds: a generator's fuel, which becomes that generator's card ({@code RecipeWidgetMixin}). Null
+     * for any other recipe, which keeps NEI's empty list.
+     */
+    @Nullable
+    public static List<GuiRecipeButton> fuelPageButtons(final IRecipeHandler handler, final int recipeIndex,
+        final int width, final int height) {
+        try {
+            if (!PlanOverlayHandler.plannable(handler, recipeIndex)
+                || !com.gtnhplanner.ui.card.MachineChoices.makesGenerator(handler, recipeIndex)) return null;
+            final List<GuiRecipeButton> out = new ArrayList<>();
+            out.add(
+                new PlanButton(
+                    RecipeHandlerRef.of(handler, recipeIndex),
+                    Math.min(166, width) - GuiRecipeButton.BUTTON_WIDTH,
+                    height - 5 - GuiRecipeButton.BUTTON_HEIGHT - 1));
+            return out;
+        } catch (final RuntimeException | LinkageError e) {
+            // Never break NEI's page over it: the recipe keeps no buttons, as NEI gives it.
+            if (!fuelButtonsFailed) GtnhPlanner.LOG.warn("Could not add the plan button to a fuel recipe", e);
+            fuelButtonsFailed = true;
+            return null;
+        }
     }
 
     /** The event's recipe; an older NEI's event has none, but its buttons (+, the star) each carry it. */

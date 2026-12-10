@@ -19,3 +19,8 @@ CLASS thaumic/tinkerer/client/nei/NEINecromancyHandler  <- data/provider/Thaumic
 
 # GregTech before beta-3 has no fake Tree Growth Simulator map: only the dev harness's machinedata call reads it.
 MEMBER gregtech/api/recipe/RecipeMaps.treeGrowthSimulatorFakeRecipes : Lgregtech/api/recipe/RecipeMap;  <- dev/DevMachineData  # dev harness only
+
+# NEI before GTNH 2.9.0-RC-2 has no RecipeWidget (nor its RecipeGroup): RecipeWidgetMixin is @Pseudo, so Mixin skips it
+# when the class is absent and its code, the only user of RecipeGroup, is never loaded. Fuel recipes keep no button there.
+CLASS codechicken/nei/recipe/widget/RecipeGroup  <- mixins/RecipeWidgetMixin  # @Pseudo mixin, never applied without RecipeWidget
+MIXIN TARGET codechicken/nei/recipe/widget/RecipeWidget  <- mixins/RecipeWidgetMixin  # @Pseudo: Mixin skips an absent target

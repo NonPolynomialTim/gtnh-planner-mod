@@ -9,9 +9,12 @@ import net.minecraft.item.ItemStack;
 
 import com.gtnhplanner.data.flowchart.Node;
 import com.gtnhplanner.data.provider.GTKeys;
+import com.gtnhplanner.power.game.RecipePower;
 import com.gtnhplanner.ui.gt.GtMachines;
 
+import codechicken.nei.PositionedStack;
 import codechicken.nei.recipe.IRecipeHandler;
+import codechicken.nei.recipe.RecipeCatalysts;
 
 /**
  * The machines a recipe can go on the board with, as the plan button's menu offers them: GregTech's electric single
@@ -40,12 +43,7 @@ public final class MachineChoices {
         if (power != null)
             return Node.power(power.source(), SettingMemory.powerSettings(power.source(), power.settings()), 0, 0);
         CardDefaults.apply(node);
-        // A generator's fuel page on a generator the planner models: that generator's card, burning this fuel, so it
-        // makes EU at the pair's burn rate (the recipe card would burn the fuel for nothing). The machine picked in the
-        // plan menu first, else the first of the page's machines that is one.
-        final com.gtnhplanner.power.game.RecipePower.Card fuel = choice != null
-            ? com.gtnhplanner.power.game.RecipePower.fuelCard(node, choice.machine())
-            : com.gtnhplanner.power.game.RecipePower.fuelCard(node, handler);
+        final RecipePower.Card fuel = fuel(node, handler, choice);
         if (fuel != null)
             return Node.power(fuel.source(), SettingMemory.powerSettings(fuel.source(), fuel.settings()), 0, 0);
         Choice use = choice;
@@ -69,11 +67,46 @@ public final class MachineChoices {
         return node;
     }
 
-    /** What a recipe could run on, in NEI's order. */
+    /**
+     * A generator's fuel page on a generator the planner models: that generator's card, burning this fuel, so it makes
+     * EU at the pair's burn rate (a recipe card would burn the fuel for nothing). On {@code choice}; without one, on
+     * the machine last picked for the tab, else the first of the page's machines that is a generator here. Null for
+     * any other recipe.
+     */
+    @Nullable
+    private static RecipePower.Card fuel(final Node node, final IRecipeHandler handler, @Nullable final Choice choice) {
+        if (choice != null) return RecipePower.fuelCard(node, choice.machine());
+        final RecipePower.Card first = RecipePower.fuelCard(node, handler);
+        if (first == null) return null;
+        final Choice last = find(fuelChoices(node, handler), MachinePicks.get(handler));
+        final RecipePower.Card picked = last == null ? null : RecipePower.fuelCard(node, last.machine());
+        return picked != null ? picked : first;
+    }
+
+    /** What a recipe could run on, in NEI's order; for a generator's fuel, the page's generators the planner models. */
     public static List<Choice> of(final IRecipeHandler handler, final int recipeIndex) {
         final Node probe = new Node(handler, recipeIndex, 0, 0);
         CardDefaults.apply(probe);
+        if (RecipePower.fuelCard(probe, handler) != null) return fuelChoices(probe, handler);
         return of(probe);
+    }
+
+    /** Whether the recipe is a fuel that a generator here burns, so it goes on the board as that generator's card. */
+    public static boolean makesGenerator(final IRecipeHandler handler, final int recipeIndex) {
+        final Node probe = new Node(handler, recipeIndex, 0, 0);
+        CardDefaults.apply(probe);
+        return RecipePower.fuelCard(probe, handler) != null;
+    }
+
+    /**
+     * A fuel page's machines that are generators here, folded as any recipe's are. Read from the page itself: a fuel
+     * has no result to find its recipe again by, so {@link CardModel#catalystsOf} knows none.
+     */
+    private static List<Choice> fuelChoices(final Node node, final IRecipeHandler handler) {
+        final List<ItemStack> generators = new ArrayList<>();
+        for (final PositionedStack ps : RecipeCatalysts.getRecipeCatalysts(handler))
+            if (ps != null && ps.item != null && RecipePower.fuelCard(node, ps.item) != null) generators.add(ps.item);
+        return of(node, generators);
     }
 
     private static List<Choice> of(final Node node) {
@@ -84,12 +117,16 @@ public final class MachineChoices {
                 out.add(new Choice(CardDefaults.itemKey(m), m, m.getDisplayName(), ""));
             return out;
         }
+        return of(node, CardModel.catalystsOf(node));
+    }
+
+    private static List<Choice> of(final Node node, final List<ItemStack> catalysts) {
         final boolean gt = gregtech(node);
         final int recipeTier = gt ? CardDefaults.recipeTier(euPerTick(node)) : 0;
         final List<Choice> out = new ArrayList<>();
         int singlesAt = -1, singleTier = -1;
         ItemStack single = null;
-        for (final ItemStack m : CardModel.catalystsOf(node)) {
+        for (final ItemStack m : catalysts) {
             // The Auto Workbench on a crafting card folds into one choice as GregTech's single blocks do.
             final GtMachines.Kind kind = gt || com.gtnhplanner.machines.game.AutoWorkbench.is(m) ? GtMachines.of(m)
                 : null;
