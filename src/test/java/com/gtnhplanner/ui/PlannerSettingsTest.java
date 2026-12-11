@@ -83,16 +83,19 @@ class PlannerSettingsTest {
     void theZoomedOutViewStaysOnTheSlidersSteps(@TempDir final File dir) throws IOException {
         final File file = new File(dir, "settings.properties");
         PlannerSettings.useFile(file);
-        PlannerSettings.setZoomedOutPercent(10);
-        assertEquals(35, PlannerSettings.zoomedOutPercent());
+        PlannerSettings.setZoomedOutPercent(-10);
+        assertEquals(0, PlannerSettings.zoomedOutPercent());
+        PlannerSettings.setZoomedOutPercent(2);
+        assertEquals(0, PlannerSettings.zoomedOutPercent());
+        assertEquals(0f, PlannerSettings.zoomedOutAt());
         PlannerSettings.setZoomedOutPercent(120);
         assertEquals(100, PlannerSettings.zoomedOutPercent());
         PlannerSettings.setZoomedOutPercent(57);
         assertEquals(55, PlannerSettings.zoomedOutPercent());
         // A hand-edited file out of range, or no number at all.
-        Files.writeString(file.toPath(), "board.zoomedOutAt=7\noverview.width=9999\n", StandardCharsets.UTF_8);
+        Files.writeString(file.toPath(), "board.zoomedOutAt=-7\noverview.width=9999\n", StandardCharsets.UTF_8);
         PlannerSettings.useFile(file);
-        assertEquals(35, PlannerSettings.zoomedOutPercent());
+        assertEquals(0, PlannerSettings.zoomedOutPercent());
         assertEquals(RailFit.MOST, PlannerSettings.overviewWidth());
         Files.writeString(file.toPath(), "board.zoomedOutAt=lots\n", StandardCharsets.UTF_8);
         PlannerSettings.useFile(file);

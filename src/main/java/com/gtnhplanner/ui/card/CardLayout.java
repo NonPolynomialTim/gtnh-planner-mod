@@ -121,7 +121,8 @@ public final class CardLayout {
         final CardModel first = models.get(0);
         // A steam machine's row bills its steam where an electric one's bills EU.
         final boolean powerRow = !first.isPower() && (first.euPerTick > 0 || first.steamPerTick > 0
-            || com.gtnhplanner.machines.game.CropCards.isCrop(first.node));
+            || com.gtnhplanner.machines.game.CropCards.isCrop(first.node)
+            || euInput(first.inputs) >= 0);
         inRows = new int[sections];
         outRows = new int[sections];
         ruleY = new int[sections];

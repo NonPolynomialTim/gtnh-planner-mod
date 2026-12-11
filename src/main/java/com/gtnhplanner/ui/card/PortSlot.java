@@ -111,6 +111,8 @@ public final class PortSlot extends Widget<PortSlot>
             }
             return Result.IGNORE;
         }
+        // Right on a generator's EU output: the card's menu with its power wiring on top (nothing to look up in NEI).
+        if (mouseButton == 1 && output && card.openPowerActions(node(), index)) return Result.SUCCESS;
         // Left: its recipes, or a drag for a wire; right: its uses. As NEI's own lists.
         pressed = mouseButton == 0 || mouseButton == 1 ? mouseButton : -1;
         pressedOnExtra = onExtraRow();

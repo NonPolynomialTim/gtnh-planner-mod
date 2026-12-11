@@ -109,9 +109,9 @@ public final class PlannerSettings {
     /**
      * "Zoomed-out view": the board zoom, in percent of a 1:1 view, below which cards turn to their glance faces
      * ({@code RecipeCard.glanceAt}); from {@value #ZOOMED_OUT_MIN} to {@value #ZOOMED_OUT_MAX} in steps of
-     * {@value #ZOOMED_OUT_STEP}. Lower, a full card's lettering is unreadable before the glance face arrives.
+     * {@value #ZOOMED_OUT_STEP}. At 0 cards never turn to their glance faces.
      */
-    public static final int ZOOMED_OUT_MIN = 35, ZOOMED_OUT_MAX = 100, ZOOMED_OUT_STEP = 5, ZOOMED_OUT_DEFAULT = 65;
+    public static final int ZOOMED_OUT_MIN = 0, ZOOMED_OUT_MAX = 100, ZOOMED_OUT_STEP = 5, ZOOMED_OUT_DEFAULT = 65;
 
     /** Read on every card every frame: kept as the zoom, so no lookup on the way. */
     private static float zoomedOutAt = Float.NaN;

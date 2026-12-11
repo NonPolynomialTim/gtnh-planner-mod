@@ -21,6 +21,12 @@ final class RailTotals {
     /** Below this a rate (per second) is solver noise, not a flow worth a line. */
     static final double EPS = 1e-6;
 
+    /**
+     * What is made and what is used of a resource differ by this share of them at most when the plan balances it: the
+     * cards' rates are rounded to floats (136.36363525 L/s made, 136.36363729 used).
+     */
+    static final double SHARE = 1e-6;
+
     private RailTotals() {}
 
     /** The three lists of resource lines. */
@@ -30,10 +36,12 @@ final class RailTotals {
      * The resource lines. {@code flow} is per canonical key what is made ([0]) and used ([1]), in the order the plan
      * met them; {@code trashed} what trash voids of it. A resource an unwired port takes ({@code openIn}) or makes
      * ({@code openOut}) is listed on its side at 0 when nothing else lists it there, so it can be set from the
-     * overview;
-     * so is one a drawer holds ({@code sourceDrawers}, {@code productDrawers}, after the ports). One card's unwired
-     * output that another card's unwired input takes nets out of both sides' amounts, but both lines stay.
-     * {@code line} makes a line of a key and its amount, {@code keyOf} reads it back.
+     * overview,
+     * unless the other side lists it (a surplus made is no input at 0); so is one a drawer holds
+     * ({@code sourceDrawers},
+     * {@code productDrawers}, after the ports). One card's unwired output that another card's unwired input takes nets
+     * out of both sides' amounts, but both lines stay. {@code line} makes a line of a key and its amount,
+     * {@code keyOf} reads it back.
      */
     static <L> Lines<L> lines(final Map<String, double[]> flow, final Map<String, Double> trashed,
         final Set<String> openIn, final Set<String> openOut, final List<String> sourceDrawers,
@@ -43,8 +51,9 @@ final class RailTotals {
         for (final Map.Entry<String, double[]> e : flow.entrySet()) {
             final double made = e.getValue()[0], used = e.getValue()[1];
             final double leaves = made - used - trashed.getOrDefault(e.getKey(), 0.0);
-            if (used - made > EPS) in.add(line.apply(e.getKey(), used - made));
-            if (leaves > EPS) out.add(line.apply(e.getKey(), leaves));
+            final double noise = Math.max(EPS, SHARE * Math.max(made, used));
+            if (used - made > noise) in.add(line.apply(e.getKey(), used - made));
+            if (leaves > noise) out.add(line.apply(e.getKey(), leaves));
             if (Math.min(made, used) > EPS) internal.add(line.apply(e.getKey(), Math.min(made, used)));
         }
         // Biggest first; equal amounts keep the order the plan met them in (the sort is stable).
@@ -52,11 +61,22 @@ final class RailTotals {
         in.sort(byAmount);
         out.sort(byAmount);
         internal.sort(byAmount);
-        atZero(in, openIn, line, keyOf);
-        atZero(out, openOut, line, keyOf);
+        final List<String> zeroIn = without(openIn, out, keyOf), zeroOut = without(openOut, in, keyOf);
+        atZero(in, zeroIn, line, keyOf);
+        atZero(out, zeroOut, line, keyOf);
         atZero(in, sourceDrawers, line, keyOf);
         atZero(out, productDrawers, line, keyOf);
         return new Lines<>(in, out, internal);
+    }
+
+    /** The keys the other side's lines do not list. */
+    private static <L> List<String> without(final Set<String> keys, final List<L> other,
+        final Function<L, String> keyOf) {
+        final Set<String> listed = new HashSet<>();
+        for (final L l : other) listed.add(keyOf.apply(l));
+        final List<String> out = new ArrayList<>();
+        for (final String key : keys) if (!listed.contains(key)) out.add(key);
+        return out;
     }
 
     /** Adds a line at 0 for each key the list does not have yet, in the keys' order. */

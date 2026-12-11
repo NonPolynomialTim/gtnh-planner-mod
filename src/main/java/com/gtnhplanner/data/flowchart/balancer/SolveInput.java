@@ -282,10 +282,14 @@ public record SolveInput(BalanceMode mode, @Nullable ChoiceKey choice, List<Mach
         for (int i = 0; i < node.inputs.size(); i++) {
             final Port<?> in = node.inputs.get(i);
             if (effect != null && com.gtnhplanner.power.EuInput.is(in)) {
-                // The EU a craft costs at the card's effect; nothing on a steam machine, which bills steam.
+                // The EU a craft costs at the card's effect (a crop's whole harvesters where it says); nothing on a
+                // steam machine, which bills steam.
+                final double own = com.gtnhplanner.power.EuInput.eutPerMachine.applyAsDouble(node);
                 final double perCraft = com.gtnhplanner.power.EuInput.steam.test(node) ? 0
-                    : com.gtnhplanner.power.EuInput
-                        .perCraft(effect.energy(), effect.duration(), effect.throughputFactor());
+                    : com.gtnhplanner.power.EuInput.perCraft(
+                        Double.isNaN(own) ? effect.energy() : own,
+                        effect.duration(),
+                        effect.throughputFactor());
                 inputs.add(ingredients.portOf(in, cfg.inputMultiplier(i) * perCraft / Math.max(1e-9, in.amount())));
                 continue;
             }

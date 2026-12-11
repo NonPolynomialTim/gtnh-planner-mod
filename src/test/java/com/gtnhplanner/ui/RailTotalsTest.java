@@ -79,6 +79,47 @@ class RailTotalsTest {
     }
 
     @Test
+    void aSurplusMadeIsNoInputAtZero() {
+        // Better Oil: a tower makes 11.04 L/s of ethylene at an unwired output, a reactor takes 1.36 at an unwired
+        // input. The spare 9.68 goes out; no ethylene line comes in at 0.
+        final RailTotals.Lines<Line> l = lines(
+            flow("ethylene", 11.04, 1.36),
+            keys("ethylene"),
+            keys("ethylene"),
+            List.of(),
+            List.of());
+        assertEquals(List.of(), l.inputs());
+        assertEquals(
+            1,
+            l.outputs()
+                .size());
+        assertEquals(
+            9.68,
+            l.outputs()
+                .get(0)
+                .amount(),
+            1e-9);
+        assertEquals(List.of(new Line("ethylene", 1.36)), l.internal());
+    }
+
+    @Test
+    void floatRoundingOnABalancedResourceIsNoLine() {
+        // Better Oil's fuel, as the cards read it: made and used differ in the eighth digit.
+        final RailTotals.Lines<Line> l = lines(
+            flow("fuel", 136.36363525390624, 136.36363728841147, "naphtha", 55.20000076293945, 55.20000203450521),
+            keys(),
+            keys(),
+            List.of(),
+            List.of());
+        assertEquals(List.of(), l.inputs());
+        assertEquals(List.of(), l.outputs());
+        assertEquals(
+            2,
+            l.internal()
+                .size());
+    }
+
+    @Test
     void addsZeroLinesAfterTheFlowingOnesPortsBeforeDrawersEachOnce() {
         final RailTotals.Lines<Line> l = lines(
             flow("ore", 0, 2, "coal", 0, 0, "tin", 0, 0),

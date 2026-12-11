@@ -307,7 +307,7 @@ solved in the background (`data/flowchart/balancer/`, `SolveService`), auto-layo
   pulsing gold together (`CardPaint.prompt`), however much of the rest is set;
   the count keeps its place, a line kept under it. Scrolling a pinned count below one unpins it. The gear's See-through slider (0 to 100%) fades
   the board, its dots and the overview (`Hyb.seeThrough`) down to nothing; cards and text stay solid. The gear opens
-  `ui/popup/SettingsPanel`, a centred box of sections. Its Board section has the website's Zoomed-out view (35 to 100%
+  `ui/popup/SettingsPanel`, a centred box of sections. Its Board section has the website's Zoomed-out view (0 to 100%
   in steps of 5, 65 by default: where cards turn simple, `PlannerSettings.zoomedOutAt`; screenshots keep 65) and Scroll
   changes values (on by default; off, no count, chip, rate box, rule key, drawer, overview line or settings row takes
   the wheel, so the board zooms and lists scroll, and tips leave their wheel rows out: `Tip.action`). The tour borrows

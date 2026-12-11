@@ -152,6 +152,17 @@ public final class CardModel {
     }
 
     /**
+     * Whether a card with no GregTech EU/t of its own runs on an electric machine: a crop (its harvester), or one whose
+     * machine draws EU by its effect (a bee in the Industrial Apiary, a crafting recipe on the Auto Workbench).
+     */
+    public static boolean electric(final Node node) {
+        if (node.isPower() || node.machineConfig == null) return false;
+        if (com.gtnhplanner.machines.game.CropCards.isCrop(node)) return true;
+        return node.machineConfig.computeEffect(node.properties)
+            .energyPerT() > 0;
+    }
+
+    /**
      * Whether a recipe card runs on a GregTech steam machine, its machine found as {@link #of} finds it: its EU input
      * carries nothing, as it bills steam.
      */

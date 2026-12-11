@@ -94,6 +94,9 @@ public class GTProvider implements PropertyProvider {
         com.gtnhplanner.data.MachineConfig.nodeEffect = com.gtnhplanner.machines.game.WebEffect::effect;
         // A steam machine's EU input carries nothing: it bills steam.
         com.gtnhplanner.power.EuInput.steam = com.gtnhplanner.ui.card.CardModel::steamCard;
+        // Crops, Industrial Apiary bees and Auto Workbench crafting draw EU too; a crop's by whole harvesters.
+        com.gtnhplanner.power.EuInput.electric = com.gtnhplanner.ui.card.CardModel::electric;
+        com.gtnhplanner.power.EuInput.eutPerMachine = com.gtnhplanner.machines.game.CropCards::solveEut;
     }
 
     /**

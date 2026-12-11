@@ -2875,10 +2875,36 @@ public final class RecipeCard extends ParentWidget<RecipeCard> implements Intera
         openActionsAt(screenX(KEY_X), screenY(CHIP_Y + CHIP_H + 2));
     }
 
+    /**
+     * A right click on a generator's EU output: the card's actions, wiring it to every machine without power (or those
+     * at its tier) first. False on any other port.
+     */
+    public boolean openPowerActions(final UUID section, final int output) {
+        final Node node = session.graph().nodes.get(section);
+        if (model == null || node == null
+            || !node.isPower()
+            || output < 0
+            || output >= node.outputs.size()
+            || !com.gtnhplanner.power.EuInput.is(node.outputs.get(output))) return false;
+        final String tier = BoardSession.generatorTier(node);
+        final List<PickList.Entry> first = new ArrayList<>();
+        first.add(PickList.Entry.of("Connect to all", () -> session.connectPower(section, output, null)));
+        if (tier != null && CardDefaults.tierIndex(tier) >= 0)
+            first.add(PickList.Entry.of("Connect to same-tier", () -> session.connectPower(section, output, tier)));
+        first.add(PickList.Entry.rule());
+        openActionsAt(getContext().getAbsMouseX(), getContext().getAbsMouseY(), first);
+        return true;
+    }
+
     /** The card's actions (its key's menu, and a right click on it) at a screen point. */
     private void openActionsAt(final int sx, final int sy) {
+        openActionsAt(sx, sy, List.of());
+    }
+
+    /** As {@link #openActionsAt(int, int)}, {@code first} above its own rows. */
+    private void openActionsAt(final int sx, final int sy, final List<PickList.Entry> first) {
         final Node node = model.node;
-        final List<PickList.Entry> rows = new ArrayList<>();
+        final List<PickList.Entry> rows = new ArrayList<>(first);
         rows.add(PickList.Entry.of("Clone node", () -> session.cloneNode(node)));
         // What it runs on: a crusher's mob, a crop card's crop.
         if (eec()) rows.add(PickList.Entry.of("Put in another mob", () -> RecipePicks.mobs(session, node, sx, sy)));

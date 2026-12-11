@@ -1,6 +1,7 @@
 package com.gtnhplanner.power;
 
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 
 import javax.annotation.Nullable;
 
@@ -27,6 +28,18 @@ public final class EuInput {
      */
     public static Predicate<Node> steam = node -> false;
 
+    /**
+     * Whether a card with no GregTech EU/t of its own still runs on an electric machine (set by the game side): a
+     * crop's harvester, a bee in the Industrial Apiary, a crafting recipe on the Auto Workbench.
+     */
+    public static Predicate<Node> electric = node -> false;
+
+    /**
+     * EU/t one machine of a card draws where its effect does not say it (set by the game side): a crop's share of its
+     * whole harvesters. NaN takes the effect's.
+     */
+    public static ToDoubleFunction<Node> eutPerMachine = node -> Double.NaN;
+
     private EuInput() {}
 
     /** Puts the EU input last on a recipe card that draws EU, and takes it off one that does not. */
@@ -36,10 +49,18 @@ public final class EuInput {
         if (draws(node)) node.inputs.add(port());
     }
 
-    /** Whether a recipe card's recipe draws EU: a GregTech recipe with EU/t (a steam machine's too, priced at 0). */
+    /**
+     * Whether a recipe card draws EU: a GregTech recipe with EU/t (a steam machine's too, priced at 0), or a card on an
+     * electric machine ({@link #electric}).
+     */
     public static boolean draws(final Node node) {
-        return !node.isPower() && node.properties.get(GTKeys.EU_PER_TICK) instanceof final Number eut
-            && eut.longValue() > 0;
+        if (node.isPower()) return false;
+        if (node.properties.get(GTKeys.EU_PER_TICK) instanceof final Number eut && eut.longValue() > 0) return true;
+        try {
+            return electric.test(node);
+        } catch (final RuntimeException e) {
+            return false;
+        }
     }
 
     /** Whether a port carries EU. */

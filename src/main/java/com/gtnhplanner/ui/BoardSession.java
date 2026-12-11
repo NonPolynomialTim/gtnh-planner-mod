@@ -2083,12 +2083,15 @@ public final class BoardSession {
         for (final CardModel c : models.values()) {
             final boolean generator = c.isPower() && c.power.madePerMachine() > 0;
             if (!generator && (c.isPower() || c.steam())) continue;
+            // A crop's harvesters draw whole at any time: one machine at their whole draw.
+            final boolean crop = !generator && com.gtnhplanner.machines.game.CropCards.isCrop(c.node);
             cards.add(
                 new com.gtnhplanner.power.PeakPower.Card(
                     c.node.id,
                     generator,
-                    c.machines,
-                    generator ? 0 : c.euPerTick,
+                    crop ? c.machines > 0 ? 1 : 0 : c.machines,
+                    generator ? 0
+                        : crop ? com.gtnhplanner.machines.game.CropCards.drawEut(c.node, c.machines) : c.euPerTick,
                     generator ? c.power.madePerMachine() : 0,
                     c.madeEuPerTick()));
         }
@@ -2474,6 +2477,7 @@ public final class BoardSession {
             else if (value instanceof final Integer i) node.machineConfig.setInt(key, i);
             else node.machineConfig.setString(key, String.valueOf(value));
             syncShared(node);
+            syncEuInputs(node);
         });
     }
 
@@ -2484,6 +2488,7 @@ public final class BoardSession {
             for (final java.util.Map.Entry<String, String> e : values.entrySet())
                 node.machineConfig.setString(e.getKey(), e.getValue());
             syncShared(node);
+            syncEuInputs(node);
         });
     }
 
@@ -2492,7 +2497,70 @@ public final class BoardSession {
         edit(() -> {
             CardDefaults.switchMachine(node, machine, gregtech);
             syncShared(node);
+            syncEuInputs(node);
         });
+    }
+
+    /** A generator's tier, by its tier chip ("LV"); null for one without (a multiblock). */
+    @Nullable
+    public static String generatorTier(final Node generator) {
+        if (!generator.isPower()) return null;
+        final com.gtnhplanner.power.PowerSetting.Select tier = com.gtnhplanner.ui.card.PowerTiles
+            .tierSetting(com.gtnhplanner.power.PowerRegistry.get(generator.powerSource));
+        return tier == null ? null : com.gtnhplanner.ui.card.PowerTiles.value(tier, generator.powerSettings);
+    }
+
+    /**
+     * Wires a generator's EU output to every machine whose EU input has no wire or drawer yet ({@code tier}: only the
+     * machines at that tier), as one undo step. Steam machines take none. How many it wired.
+     */
+    public int connectPower(final UUID generatorId, final int output, @Nullable final String tier) {
+        final Node generator = graph.nodes.get(generatorId);
+        if (generator == null || output < 0
+            || output >= generator.outputs.size()
+            || !com.gtnhplanner.power.EuInput.is(generator.outputs.get(output))) return 0;
+        final Set<String> wired = wiredPorts();
+        final List<Node> machines = new ArrayList<>();
+        for (final Node n : graph.getNodes()) {
+            final int in = com.gtnhplanner.power.EuInput.index(n);
+            if (n == generator || in < 0
+                || com.gtnhplanner.power.EuInput.steam.test(n)
+                || wired.contains(portKey(n.id, false, in))) continue;
+            final CardModel m = models.get(n.id);
+            if (tier != null && (m == null || !tier.equals(m.tier))) continue;
+            machines.add(n);
+        }
+        if (machines.isEmpty()) {
+            Sfx.DENY.play();
+            flash(
+                Severity.INFO,
+                tier == null ? "Every machine already has power" : "Every " + tier + " machine already has power");
+            return 0;
+        }
+        edit(() -> {
+            for (final Node n : machines) graph.addEdge(
+                new Edge(UUID.randomUUID(), generator.id, n.id, output, com.gtnhplanner.power.EuInput.index(n)));
+        });
+        Sfx.connect(com.gtnhplanner.power.Energy.KEY);
+        return machines.size();
+    }
+
+    /**
+     * A card's EU input (each recipe's on a shared machine) after its machine or settings changed: one that now runs on
+     * an electric machine gains it, one that no longer does loses it with its wire and drawer.
+     */
+    private void syncEuInputs(final Node node) {
+        for (final UUID id : sectionsOf(node.id)) {
+            final Node n = graph.nodes.get(id);
+            if (n == null) continue;
+            final int was = com.gtnhplanner.power.EuInput.index(n);
+            com.gtnhplanner.power.EuInput.sync(n);
+            if (was < 0 || com.gtnhplanner.power.EuInput.index(n) >= 0) continue;
+            for (final Edge e : new ArrayList<>(graph.getEdges()))
+                if (e.targetNodeId.equals(n.id) && e.targetInputIndex == was) graph.removeEdge(e.id);
+            for (final Drawer d : new ArrayList<>(graph.getDrawers()))
+                if (d.holds(n.id, was, true)) graph.unlinkDrawerPort(d.getId(), new Drawer.Link(n.id, was), true);
+        }
     }
 
     /**
@@ -2857,6 +2925,7 @@ public final class BoardSession {
             lastResult = latest;
             if (latest.error() != null) GtnhPlanner.LOG.warn("Solve failed", latest.error());
             result = latest.balance();
+            if (latest.version() == graph.solveVersion() && catchUpCropPower()) graph.solveAgain();
         } else if (graph.version() == seenVersion) {
             return;
         }
@@ -2902,6 +2971,35 @@ public final class BoardSession {
         totals = buildTotals(next);
         spareLines = buildSpares(next);
         if (answered) heardRunning(next);
+    }
+
+    /** Catch-up solves run since the plan last changed, and for which version: a price that never settles stops. */
+    private int catchUps;
+    private long catchUpsOf = -1;
+
+    /**
+     * A crop's EU input is billed per crop at the whole harvesters its last solved count needed
+     * ({@code CropCards.solveEut}). Each answer gives every crop its new count; true when that moved a crop's share, so
+     * the plan is solved again to bill it right. At most three times in a row for one version of the plan.
+     */
+    private boolean catchUpCropPower() {
+        if (result == null || result.nodeBalances() == null) return false;
+        if (graph.version() != catchUpsOf) {
+            catchUpsOf = graph.version();
+            catchUps = 0;
+        }
+        boolean moved = false;
+        for (final Node node : graph.getNodes()) {
+            if (com.gtnhplanner.power.EuInput.index(node) < 0 || !com.gtnhplanner.machines.game.CropCards.isCrop(node))
+                continue;
+            final var balance = result.nodeBalances()
+                .get(node.id);
+            final double was = com.gtnhplanner.machines.game.CropCards.solveEut(node);
+            node.solvedRuns = balance == null ? 0 : balance.operations();
+            final double now = com.gtnhplanner.machines.game.CropCards.solveEut(node);
+            if (Math.abs(now - was) > 1e-9 * Math.max(1, Math.abs(was))) moved = true;
+        }
+        return moved && catchUps++ < 3;
     }
 
     /** Whether the plan last solved to machines running, and for which graph: another one is taken as it is. */
@@ -3001,6 +3099,8 @@ public final class BoardSession {
         // The resources an unwired port takes or makes: listed at 0 when nothing else lists them, so they can be set.
         final Set<String> openIn = new java.util.LinkedHashSet<>(), openOut = new java.util.LinkedHashSet<>();
         double eu = 0, euMade = 0, euAverage = 0;
+        // The EU input line: every machine's draw, a generator in the plan feeding it or not (the owner, 2026-12-10).
+        double euDraw = 0;
         final List<CardModel> counted = new ArrayList<>();
         for (final CardModel card : cards.values()) {
             // A custom rate card is the plan's edge, as a drawer is: what it supplies comes in from outside (an input)
@@ -3014,8 +3114,13 @@ public final class BoardSession {
                 if (!p.wired()) openOut.add(key);
             }
             for (final CardModel.PortView p : card.inputs) {
-                // A machine's unwired EU input draws from outside, as the power lines already count: no EU input line.
-                if (p.isPower() && !p.wired()) continue;
+                if (p.isPower()) {
+                    euDraw += p.perSecond();
+                    looks.putIfAbsent(p.key(), new Look(p.name(), p.item(), p.fluid()));
+                    // Unwired, it is on the EU input line only. Wired, it uses up what a generator makes: what is left
+                    // of that is an output.
+                    if (!p.wired()) continue;
+                }
                 final String key = canonicalKey(p.key());
                 flow.computeIfAbsent(key, k -> new double[2])[1] += p.perSecond();
                 // Named as what makes it, where something does.
@@ -3098,7 +3203,16 @@ public final class BoardSession {
             (key, amount) -> line(key, looks.get(key), amount),
             TotalLine::key,
             TotalLine::amount);
-        final List<TotalLine> in = lines.inputs(), out = lines.outputs(), internal = lines.internal();
+        final List<TotalLine> in = new ArrayList<>(lines.inputs()), out = new ArrayList<>(lines.outputs()),
+            internal = lines.internal();
+        in.removeIf(l -> com.gtnhplanner.power.Energy.KEY.equals(l.key()));
+        if (euDraw > RailTotals.EPS) {
+            in.add(line(com.gtnhplanner.power.Energy.KEY, looks.get(com.gtnhplanner.power.Energy.KEY), euDraw));
+            in.sort((a, b) -> Double.compare(b.amount(), a.amount()));
+            // An idle generator's open EU output is no "EU 0" under outputs once inputs list EU (as RailTotals does).
+            out.removeIf(
+                l -> com.gtnhplanner.power.Energy.KEY.equals(l.key()) && Math.abs(l.amount()) <= RailTotals.EPS);
+        }
         // The website's order: lowest tier first (a machine of no tier last), then the biggest draw, then by name.
         machines.sort(java.util.Comparator.<MachineLine>comparingInt(m -> {
             final int tier = CardDefaults.tierIndex(m.tier());

@@ -316,6 +316,14 @@ public class Graph {
         bumpVersion();
     }
 
+    /**
+     * Asks for the solve again with nothing edited: an answer moved a price the solve reads from the last one (a crop's
+     * whole harvesters). Moves {@link #solveVersion()} only.
+     */
+    public void solveAgain() {
+        solveVersion = VERSIONS.incrementAndGet();
+    }
+
     // The plan's own fields are edits like any other (a cloud plan sends what changed): each moves the version, never
     // the solve.
 

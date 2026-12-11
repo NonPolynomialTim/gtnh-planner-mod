@@ -1,7 +1,9 @@
 package com.gtnhplanner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Locale;
@@ -146,6 +148,36 @@ class EuWireTest {
                 .operations(),
             1e-6,
             "the machines run as set, power or not");
+    }
+
+    @Test
+    void aCardOnAnElectricMachineGetsAnEuInputBilledAtItsOwnDraw() {
+        // A crop: no GregTech EU/t of its own, but its harvester draws, here 50 EU/t a crop by whole harvesters.
+        // (Its EU input is made by hand, as machine() makes one: the game's EU type needs the game.)
+        final Node crop = machine(4);
+        try {
+            assertFalse(EuInput.draws(crop), "no EU/t and no electric machine: no EU input");
+            EuInput.electric = n -> n == crop;
+            EuInput.eutPerMachine = n -> n == crop ? 50 : Double.NaN;
+            assertTrue(EuInput.draws(crop), "an electric machine: an EU input");
+
+            final Graph g = new Graph("eu");
+            final Node turbine = generator("gas-turbine", Map.of("tier", "LV", "fuel", "Benzene"));
+            g.addNode(crop);
+            g.addNode(turbine);
+            g.addEdge(new Edge(UUID.randomUUID(), turbine.id, crop.id, 0, EuInput.index(crop)));
+            final BalanceResult result = Balancer.balance(g, BalanceMode.AUTO);
+            assertEquals(
+                4 * 50 * 20,
+                result.nodeBalances()
+                    .get(crop.id)
+                    .inputPerSecond(EuInput.index(crop)),
+                1e-3,
+                "billed at its own 50 EU/t, not its effect's");
+        } finally {
+            EuInput.electric = n -> false;
+            EuInput.eutPerMachine = n -> Double.NaN;
+        }
     }
 
     @Test

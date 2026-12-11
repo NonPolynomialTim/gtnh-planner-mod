@@ -115,6 +115,11 @@ public class Node {
     /** The power card's model at its settings, rebuilt by {@link #refresh()}; null on a recipe card. */
     @Nullable
     public transient PowerModel powerModel;
+    /**
+     * The machine count the last solve gave this card, NaN before one: a price that depends on it reads it (a crop's
+     * whole harvesters, {@code EuInput.eutPerMachine}). Never saved.
+     */
+    public transient double solvedRuns = Double.NaN;
 
     /**
      * The blocks in the world this card's machines are, each {dimension, x, y, z}: set by linking the card to them in

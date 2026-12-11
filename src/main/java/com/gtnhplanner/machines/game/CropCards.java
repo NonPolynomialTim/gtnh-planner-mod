@@ -273,6 +273,19 @@ public final class CropCards {
         return isCrop(node) ? harvesters(node, count) : count;
     }
 
+    /**
+     * EU/t per crop the solver bills: the whole harvesters the card needed at its last solved count, shared over those
+     * crops (a farm draws in full however few crops it holds), so its EU input carries what its Power row shows once
+     * the solve has caught up (the board solves again when the share moves). Before a solve, a full harvester's share.
+     * NaN for a card that is no crop.
+     */
+    public static double solveEut(final Node node) {
+        final Setup setup = setup(node);
+        if (setup == null) return Double.NaN;
+        final double crops = node.solvedRuns > 0 ? node.solvedRuns : Math.max(1, CropsNh.cropsPerMachine(setup));
+        return drawEut(node, crops) / crops;
+    }
+
     /** The harvesters' draw for this many crops, EU/t. */
     public static double drawEut(final Node node, final double crops) {
         final CropsNh.Stats stats = stats(node);
